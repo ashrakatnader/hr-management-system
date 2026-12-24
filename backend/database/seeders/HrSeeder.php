@@ -5,6 +5,9 @@ namespace Database\Seeders;
 use App\Models\Department;
 use App\Models\Employee;
 use App\Models\User;
+use App\Models\Attendance;
+use App\Models\LeaveRequest;
+use App\Models\Payroll;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -58,6 +61,46 @@ class HrSeeder extends Seeder
                     'status' => 'active',
                     'hire_date' => '2026-02-01',
                     'base_salary' => $salary,
+                ]
+            );
+        }
+
+        $employees = Employee::where('status', 'active')->get();
+        foreach ($employees as $employee) {
+            Attendance::updateOrCreate(
+                ['employee_id' => $employee->id, 'date' => now()->toDateString()],
+                [
+                    'check_in' => now()->copy()->setTime(8 + ($employee->id % 2), 15),
+                    'check_out' => null,
+                    'status' => $employee->id % 3 === 0 ? 'late' : 'present',
+                    'check_in_location' => 'Head Office',
+                ]
+            );
+
+            Payroll::updateOrCreate(
+                ['employee_id' => $employee->id, 'year' => now()->year, 'month' => now()->month],
+                [
+                    'base_salary' => $employee->base_salary,
+                    'allowances' => 1500,
+                    'deductions' => 500,
+                    'overtime_pay' => 0,
+                    'tax' => $employee->base_salary * 0.05,
+                    'net_salary' => $employee->base_salary + 1500 - 500 - ($employee->base_salary * 0.05),
+                    'status' => 'draft',
+                ]
+            );
+        }
+
+        $leaveEmployee = $employees->skip(1)->first();
+        if ($leaveEmployee) {
+            LeaveRequest::firstOrCreate(
+                ['employee_id' => $leaveEmployee->id, 'start_date' => now()->copy()->addDays(3)->toDateString()],
+                [
+                    'leave_type' => 'annual',
+                    'end_date' => now()->copy()->addDays(5)->toDateString(),
+                    'days' => 3,
+                    'reason' => 'Family vacation',
+                    'status' => 'pending',
                 ]
             );
         }
